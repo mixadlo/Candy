@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><title>Sladkosti od Viky</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#fff7f9;--c:#fff;--tx:#3b2430;--m:#8a6f7a;--ac:#d6457a;--l:#fde3ec;--b:#f0d3dd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Georgia,serif}
+header{text-align:center;padding:20px 10px 4px}h1{margin:0;color:var(--ac)}h2{color:var(--ac)}
+main{max-width:980px;margin:0 auto;padding:10px 14px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:16px;padding:12px;margin-bottom:8px}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:var(--l)}
+.pr{color:var(--ac);font-weight:bold}.m{color:var(--m);font-size:.9rem}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+button,input,select,textarea{font:inherit;color:var(--tx)}
+input,select,textarea{width:100%;padding:8px;margin:3px 0 10px;border:1px solid var(--b);border-radius:10px;background:#fff}
+button{background:var(--l);border:1px solid var(--b);border-radius:20px;padding:7px 15px;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}.hide{display:none}
+.msg{background:var(--l);padding:10px;border-radius:10px;margin:8px 0}
+</style></head><body>
+<header><h1>🍰 Sladkosti od Viky</h1><div class="m">Domácí zákusky, dorty a sladkosti</div></header>
+<main>
+<div id="shop">
+ <h2>Nabídka</h2><div id="prods" class="grid"></div>
+ <h2>Košík</h2><div id="cart">Košík je prázdný.</div>
+ <div id="form" class="card hide">
+  <label>Jméno a příjmení<input id="n"></label><label>E-mail<input id="e" type="email"></label>
+  <label>Telefon<input id="t" type="tel"></label><label>Datum vyzvednutí<input id="d" type="date"></label>
+  <label>Poznámka<textarea id="o" rows="3"></textarea></label>
+  <button class="p" id="send">Odeslat objednávku</button></div>
+ <div id="msg"></div>
+</div>
+<div id="admin" class="hide">
+ <div id="login" class="card"><h2>Přihlášení</h2><input id="le" type="email" placeholder="E-mail"><input id="lp" type="password" placeholder="Heslo"><button class="p" id="lb">Přihlásit</button><div id="lm" class="m"></div></div>
+ <div id="panel" class="hide">
+  <div class="row"><h2>Správa</h2><button id="out">Odhlásit</button></div>
+  <div class="card"><b>Přidat zboží</b><input id="an" placeholder="Název"><input id="ad" placeholder="Popis">
+   <input id="ap" type="number" min="0" placeholder="Cena (Kč)">
+   <select id="ac"><option>Dorty</option><option>Zákusky</option><option>Sladkosti</option></select>
+   <label>Fotka<input id="af" type="file" accept="image/*"></label>
+   <button class="p" id="aa">Přidat</button><div id="am" class="m"></div></div>
+  <h2>Zboží</h2><div id="ap2"></div><h2>Objednávky</h2><div id="ord"></div>
+ </div>
+</div>
+</main>
+<script>
+// === NASTAVENÍ (viz README.md) ===
+const SUPABASE_URL="https://imlqdlhfprdgoswucjhz.supabase.co/rest/v1/", SUPABASE_KEY="sb_publishable_kPn0ze9SqcIvRtRdyKbh8A_UQLSVmxM";
+const EMAILJS={service:"service_5enjiqt",template:"template_brcuaf9",publicKey:"nPmE5E6MGk7gq45Oy"};
+const OWNER_EMAIL="mcheburakhincz@gmail.com";
+// ================================
+const $=i=>document.getElementById(i), sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const kc=n=>Number(n).toLocaleString('cs-CZ')+' Kč';
+const el=(t,p={},...k)=>{const e=document.createElement(t);Object.assign(e,p);k.forEach(x=>e.append(x));return e};
+let products=[],cart={};
+async function load(){
+ const {data,error}=await sb.from('products').select('*').order('created_at',{ascending:false});
+ products=data||[];if(error)$('prods').textContent='Nabídku se nepodařilo načíst.';
+ renderShop();renderCart();renderAdminProds();
+}
+function renderShop(){const b=$('prods');b.replaceChildren();
+ products.forEach(p=>{const a=el('button',{className:'p',textContent:'Do košíku'});a.onclick=()=>{cart[p.id]=(cart[p.id]||0)+1;renderCart()};
+  b.append(el('div',{className:'card'},p.image_url?el('img',{src:p.image_url,alt:p.name}):el('img',{}),el('b',{textContent:p.name}),
+   el('div',{className:'m',textContent:(p.category||'')+' · '+(p.descr||'')}),el('div',{className:'row'},el('span',{className:'pr',textContent:kc(p.price)}),a)))})}
+function renderCart(){const ids=Object.keys(cart).filter(i=>cart[i]>0&&products.find(p=>p.id==i));const b=$('cart');b.replaceChildren();
+ if(!ids.length){b.textContent='Košík je prázdný.';$('form').classList.add('hide');return}
+ let t=0;ids.forEach(i=>{const p=products.find(x=>x.id==i);t+=p.price*cart[i];
+  const m=el('button',{textContent:'−'}),pl=el('button',{textContent:'+'});m.onclick=()=>{cart[i]--;renderCart()};pl.onclick=()=>{cart[i]++;renderCart()};
+  b.append(el('div',{className:'card row'},el('span',{textContent:p.name}),el('span',{},m,' '+cart[i]+' ',pl),el('b',{textContent:kc(p.price*cart[i])})))});
+ b.append(el('p',{className:'pr',textContent:'Celkem: '+kc(t)}));$('form').classList.remove('hide')}
+$('send').onclick=async()=>{const m=$('msg');m.className='msg';
+ const name=$('n').value.trim(),email=$('e').value.trim(),phone=$('t').value.trim(),date=$('d').value;
+ if(!name||!/^\S+@\S+\.\S+$/.test(email)||!phone||!date){m.textContent='Vyplňte jméno, platný e-mail, telefon a datum vyzvednutí.';return}
+ const items=Object.keys(cart).filter(i=>cart[i]>0).map(i=>{const p=products.find(x=>x.id==i);return p&&{name:p.name,qty:cart[i],price:p.price}}).filter(Boolean);
+ const total=items.reduce((s,x)=>s+x.qty*x.price,0);
+ const {error}=await sb.from('orders').insert({name,email,phone,pickup_date:date,note:$('o').value.trim(),items,total});
+ if(error){m.textContent='Objednávku se nepodařilo odeslat. Zkuste to znovu.';return}
+ try{await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+  service_id:EMAILJS.service,template_id:EMAILJS.template,user_id:EMAILJS.publicKey,template_params:{to_email:OWNER_EMAIL,name,email,phone,date,note:$('o').value.trim(),
+  order:items.map(x=>x.qty+'× '+x.name).join(', '),total:kc(total)}})})}catch(e){}
+ cart={};renderCart();m.textContent='Děkujeme! Objednávka byla odeslána, Vika se vám ozve.'};
+// ---- správa (adresa končí #admin) ----
+function renderAdminProds(){const b=$('ap2');b.replaceChildren();
+ products.forEach(p=>{const d=el('button',{textContent:'Odebrat'});d.onclick=async()=>{await sb.from('products').delete().eq('id',p.id);load()};
+  b.append(el('div',{className:'card row'},el('span',{textContent:p.name}),el('b',{textContent:kc(p.price)}),d))})}
+async function loadOrders(){const {data}=await sb.from('orders').select('*').order('created_at',{ascending:false});const b=$('ord');b.replaceChildren();
+ (data||[]).forEach(o=>{const d=el('button',{textContent:'Smazat'});d.onclick=async()=>{await sb.from('orders').delete().eq('id',o.id);loadOrders()};
+  const s=el('button',{textContent:o.status==='nová'?'Označit jako vyřízenou':'Vyřízeno ✓'});s.onclick=async()=>{await sb.from('orders').update({status:o.status==='nová'?'vyřízená':'nová'}).eq('id',o.id);loadOrders()};
+  b.append(el('div',{className:'card'},el('b',{textContent:(o.status==='nová'?'🆕 ':'')+o.name+' · '+kc(o.total)}),
+   el('div',{className:'m',textContent:o.email+' · '+o.phone+' · vyzvednutí: '+o.pickup_date}),el('div',{textContent:(o.items||[]).map(x=>x.qty+'× '+x.name).join(', ')}),
+   o.note?el('div',{className:'m',textContent:'Poznámka: '+o.note}):'',el('div',{className:'row'},s,d)))})}
+async function checkAuth(){const {data}=await sb.auth.getSession();const on=!!data.session;
+ $('login').classList.toggle('hide',on);$('panel').classList.toggle('hide',!on);if(on)loadOrders()}
+$('lb').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('le').value,password:$('lp').value});
+ $('lm').textContent=error?'Přihlášení se nezdařilo.':'';checkAuth()};
+$('out').onclick=async()=>{await sb.auth.signOut();checkAuth()};
+$('aa').onclick=async()=>{const m=$('am'),f=$('af').files[0],name=$('an').value.trim(),price=Number($('ap').value);
+ if(!name||!(price>=0)){m.textContent='Vyplňte název a cenu.';return}
+ let url=null;
+ if(f){const path=Date.now()+'-'+f.name.replace(/[^\w.-]/g,'_');
+  const up=await sb.storage.from('photos').upload(path,f);if(up.error){m.textContent='Fotku se nepodařilo nahrát.';return}
+  url=sb.storage.from('photos').getPublicUrl(path).data.publicUrl}
+ const {error}=await sb.from('products').insert({name,descr:$('ad').value.trim(),price,category:$('ac').value,image_url:url});
+ m.textContent=error?'Zboží se nepodařilo přidat.':'Přidáno ✓';if(!error){$('an').value=$('ad').value=$('ap').value=$('af').value='';load()}};
+if(location.hash==='#admin'){$('shop').classList.add('hide');$('admin').classList.remove('hide');checkAuth()}
+load();
+</script></body></html>
